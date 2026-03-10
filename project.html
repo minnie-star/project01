@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Smart Construction Estimator</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #f0f4f8;
+      padding: 2em;
+      color: #333;
+    }
+    .container {
+      max-width: 600px;
+      margin: auto;
+      background: #fff;
+      padding: 2em;
+      border-radius: 10px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+    }
+    h2 {
+      text-align: center;
+      margin-bottom: 1em;
+    }
+    label {
+      display: block;
+      margin-bottom: 1em;
+    }
+    select, input[type="text"], input[type="number"], input[type="file"], button {
+      width: 100%;
+      padding: 0.6em;
+      margin-top: 0.3em;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+    }
+    button {
+      background: #0078D7;
+      color: white;
+      font-weight: bold;
+      margin-top: 1em;
+      cursor: pointer;
+    }
+    .resultBox, .badgeBox {
+      margin-top: 1.5em;
+      background: #e6f3ff;
+      padding: 1em;
+      border-left: 4px solid #0078D7;
+      border-radius: 6px;
+    }
+    #loadingSpinner {
+      display: none;
+      text-align: center;
+      margin-top: 1em;
+      font-size: 1.1em;
+      animation: blink 1s infinite;
+    }
+    @keyframes blink {
+      50% { opacity: 0.5; }
+    }
+    ul {
+      padding-left: 1.2em;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>🔨 Smart Project Estimator</h2>
+    <form id="estimateForm">
+      <label title="Type of construction project">Project Type 🏗️
+        <select name="project_type">
+          <option value="home">🏠 Home Renovation</option>
+          <option value="commercial">🏢 Commercial Build</option>
+        </select>
+      </label>
+
+      <label title="Size of the area in square meters">Area Size (m²) 📐
+        <input type="number" name="area_size" required>
+      </label>
+
+      <label title="Select material quality">Material Quality 🧱
+        <select name="material_quality">
+          <option value="standard">Standard</option>
+          <option value="premium">Premium</option>
+        </select>
+      </label>
+
+      <label title="Project location">Location 📍
+        <input type="text" name="location">
+      </label>
+
+      <label title="Upload a photo of your site">Site Photo 🏞️
+        <input type="file" name="site_image" accept="image/*" required>
+      </label>
+
+      <button type="submit">🧮 Estimate</button>
+    </form>
+
+    <div id="loadingSpinner">🔄 Analyzing & Estimating...</div>
+    <div id="estimateResult" class="resultBox"></div>
+    <div id="badgeBox" class="badgeBox"></div>
+  </div>
+
+  <script>
+    const form = document.getElementById("estimateForm");
+    const spinner = document.getElementById("loadingSpinner");
+    const estimateResult = document.getElementById("estimateResult");
+    const badgeBox = document.getElementById("badgeBox");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      spinner.style.display = "block";
+      estimateResult.innerHTML = "";
+      badgeBox.innerHTML = "";
+
+      const formData = new FormData(form);
+      const imageFile = formData.get("site_image");
+
+      const input = {
+        project_type: formData.get("project_type"),
+        area_size: formData.get("area_size"),
+        material_quality: formData.get("material_quality"),
+        location: formData.get("location"),
+        // site_image will be processed separately
+      };
+
+      try {
+        // 🔗 Call estimation model
+        const estimateResponse = await fetch("https://YOUR_AZURE_ML_ENDPOINT", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer YOUR_API_KEY"
+          },
+          body: JSON.stringify({ Inputs: { input1: [input] } })
+        });
+        const estimateData = await estimateResponse.json();
+        const result = estimateData.Results.output1[0];
+
+        const cost = result.estimated_cost || "Unavailable";
+        const duration = result.duration_days || "N/A";
+        const confidence = result.confidence_score || 0.92;
+
+        // 🔗 Call Vision API with imageFile here (mocked)
+        const isSafe = true; // Replace with actual response
+
+        // 💾 Save locally
+        localStorage.setItem("lastEstimate", JSON.stringify({ cost, duration, confidence }));
+
+        // 🏅 Badge logic
+        let badges = [];
+        if (confidence >= 0.85) badges.push("📐 Planner Pro");
+        if (isSafe) badges.push("🏞️ Site Ready");
+
+        // 🖥️ Display estimate
+        estimateResult.innerHTML = `
+          <h3>Estimated Cost: R${cost}</h3>
+          <p>Project Duration: ${duration} days</p>
+          <p>Confidence Level: ${(confidence * 100).toFixed(1)}%</p>
+        `;
+
+        // 🏅 Display badges
+        badgeBox.innerHTML = `
+          <h3>🏅 Badges Earned</h3>
+          <ul>${badges.map(b => `<li>${b}</li>`).join("")}</ul>
+        `;
+      } catch (err) {
+        estimateResult.innerHTML = "<p>❌ Something went wrong. Try again later.</p>";
+        console.error(err);
+      } finally {
+        spinner.style.display = "none";
+      }
+    });
+  </script>
+</body>
+</html>
